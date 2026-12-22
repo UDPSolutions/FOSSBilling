@@ -63,6 +63,16 @@ if ((bool) ($config['debug_and_monitoring']['debug'] ?? false)) {
 $url = RequestFactory::normalizeRoutePath($request);
 $http_err_code = RequestFactory::getHttpErrorCode($request);
 
+// [UDP] 2026-12-17: the client area is closed until it has a defined use (Stripe handles billing,
+// and any WordPress login could otherwise sign in here and get a client record created).
+// Open: the admin UI, the admin API (WordPress bridge), staff login/reset, and currency/format,
+// which the admin currency page calls. nginx's udp-billing.conf has the same allowlist; this
+// copy sees the exact route FOSSBilling will use, ?_url= included.
+if (preg_match('#^/(admin(/|$)|api/admin/|api/guest/staff/|api/guest/currency/format$)#i', $url) !== 1) {
+    http_response_code(404);
+    exit;
+}
+
 $timeCollector?->startMeasure('session_start', 'Starting / restoring the session');
 
 $di['session']->getId();
